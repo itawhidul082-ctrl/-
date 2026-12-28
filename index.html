@@ -1,0 +1,71 @@
+<!doctype html><html lang="bn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0b6e4f"><link rel="apple-touch-icon" href="icon-192.png"><title>আমার হিসাব</title>
+<meta name="claude:search" content="Personal income and expense tracker with cash, mobile wallet and bank balances. Add income, expense or transfer, see monthly totals and history. Money manager, khata, hisab app.">
+<style>
+:root{--bg:#f3f6f4;--card:#fff;--tx:#16241d;--mu:#607067;--ln:#d8e0db;--ac:#0b6e4f;--on:#fff;--red:#b3261e;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101613;--card:#19211d;--tx:#e6eee9;--mu:#9aaba1;--ln:#2c3831;--ac:#4cc79a;--on:#06251a;--red:#ff8a80;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101613;--card:#19211d;--tx:#e6eee9;--mu:#9aaba1;--ln:#2c3831;--ac:#4cc79a;--on:#06251a;--red:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:14px}h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:0 0 8px}
+.c{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:12px;margin:10px 0}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.w{border:1px solid var(--ln);border-radius:8px;padding:8px}
+small{color:var(--mu)}b.n{display:block;font-size:18px}.big{font-size:30px;font-weight:700;color:var(--ac)}
+input,select,button{font:inherit;width:100%;padding:10px;border-radius:8px;border:1px solid var(--ln);background:var(--card);color:var(--tx)}
+label{font-size:13px;color:var(--mu)}button{cursor:pointer}button.p{background:var(--ac);color:var(--on);border:0;font-weight:700}button:disabled{opacity:.5}
+.r{display:flex;justify-content:space-between;gap:8px;align-items:center;border-top:1px solid var(--ln);padding:8px 0}.r button{width:auto;padding:4px 10px;font-size:13px}
+.neg{color:var(--red)}
+</style></head><body><main>
+<h1>আমার হিসাব</h1><small id="st">লোড হচ্ছে…</small>
+<div class="c"><small>মোট টাকা</small><div class="big" id="tot">৳০</div><div class="g" id="wal"></div></div>
+<div class="c"><h2>ধার পাবো</h2><div class="big" id="lt">৳০</div><div id="ll"></div></div>
+<div class="c"><h2>নতুন এন্ট্রি</h2><div class="g">
+<label>ধরন<select id="ty"><option value="ex">ব্যয় (খরচ)</option><option value="in">আয় (ইনকাম)</option><option value="tr">ট্রান্সফার / ক্যাশ আউট</option><option value="ln">ধার দিলাম</option><option value="rp">ধার ফেরত পেলাম</option><option value="op">শুরুর ব্যালেন্স</option></select></label>
+<label>তারিখ<input type="date" id="dt"></label>
+<label><span id="al">কোন একাউন্ট</span><select id="ac"></select></label>
+<label id="tl">কোথায় গেল<select id="to"></select></label>
+<label id="pl">কাকে / কার কাছ থেকে<input id="pn" maxlength="40" placeholder="নাম"></label>
+<label>টাকা<input type="number" id="am" min="0" step="0.01" inputmode="decimal"></label>
+<label id="fl">চার্জ (থাকলে)<input type="number" id="fe" min="0" step="0.01" inputmode="decimal"></label>
+</div><label>বিবরণ<input id="nt" maxlength="100" placeholder="বাজার, বেতন, ভাড়া…"></label>
+<p id="msg" class="neg" role="status"></p><button class="p" id="add" disabled>সেভ করুন</button></div>
+<div class="c"><h2>মাসের হিসাব</h2><input type="month" id="mo"><div class="g" style="margin:8px 0">
+<div class="w"><small>আয়</small><b class="n" id="mi"></b></div><div class="w"><small>ব্যয় (চার্জ সহ)</small><b class="n" id="me"></b></div></div>
+<div id="ls"></div></div><div class="c"><h2>ব্যাকআপ</h2><button id="bk">ব্যাকআপ সেভ করুন</button><p><label>ব্যাকআপ থেকে ফেরত আনুন<input type="file" id="rs" accept=".json"></label></p></div></main>
+<script>
+const A=["Cash","bKash","Nagad","Rocket","DBBL","BRAC Bank"],$=i=>document.getElementById(i),KEY="amarhisab";
+let T=[],col=null;
+const d=new Date(),today=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+$("dt").value=today;$("mo").value=today.slice(0,7);
+const N={Cash:"নগদ টাকা (হাতে)",bKash:"বিকাশ",Nagad:"নগদ",Rocket:"রকেট",DBBL:"ডিবিবিএল","BRAC Bank":"ব্র্যাক ব্যাংক"};for(const a of A){$("ac").add(new Option(N[a],a));$("to").add(new Option(N[a],a))}$("to").value="Cash";
+const tk=p=>(p<0?"−":"")+"৳"+(Math.abs(p)/100).toLocaleString("bn-BD",{maximumFractionDigits:2});
+const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e};
+function bal(){const b=Object.fromEntries(A.map(a=>[a,0]));for(const t of T){
+if(t.ty=="in"||t.ty=="op"||t.ty=="rp")b[t.ac]+=t.am;else if(t.ty=="ln")b[t.ac]-=t.am;else{b[t.ac]-=t.am+(t.fe||0);if(t.ty=="tr")b[t.to]+=t.am}}return b}
+function draw(){const b=bal();let s=0;$("wal").replaceChildren(...A.map(a=>{s+=b[a];const w=el("div","","w");w.append(el("small",N[a]),el("b",tk(b[a]),"n"+(b[a]<0?" neg":"")));return w}));
+$("tot").textContent=tk(s);const P={};for(const t of T){if(t.ty=="ln")P[t.pn]=(P[t.pn]||0)+t.am;if(t.ty=="rp")P[t.pn]=(P[t.pn]||0)-t.am}let lt=0;const LR=[];for(const k in P){lt+=P[k];if(P[k]!=0){const r=el("div","","r");r.append(el("div",k||"নাম নেই"),el("b",tk(P[k]),P[k]<0?"neg":""));LR.push(r)}}$("lt").textContent=tk(lt);$("ll").replaceChildren(...LR);if(!LR.length)$("ll").append(el("small","কারো কাছে পাওনা নেই।"));const m=$("mo").value,L=T.filter(t=>t.dt.startsWith(m)).sort((x,y)=>y.dt.localeCompare(x.dt)||y.at-x.at);let i=0,e=0;
+for(const t of L){if(t.ty=="in")i+=t.am;if(t.ty=="ex")e+=t.am;e+=t.fe||0}$("mi").textContent=tk(i);$("me").textContent=tk(e);
+$("ls").replaceChildren(...L.map(t=>{const r=el("div","","r"),l=el("div",""),x=el("button","মুছুন");
+const n={in:"আয়",ex:"ব্যয়",tr:"ট্রান্সফার",ln:"ধার দিলাম",rp:"ধার ফেরত",op:"শুরুর ব্যালেন্স"}[t.ty];
+l.append(el("div",((t.ty=="ln"||t.ty=="rp")?(t.pn+(t.nt?" · "+t.nt:"")):(t.nt||n))+" · "+tk(t.am)),el("small",t.dt.split("-").reverse().join("-").replace(/\d/g,c=>"০১২৩৪৫৬৭৮৯"[c])+" · "+n+" · "+N[t.ac]+(t.ty=="tr"?" → "+N[t.to]:"")+(t.fe?" · চার্জ "+tk(t.fe):"")));
+x.onclick=async()=>{if(x.textContent!="নিশ্চিত?"){x.textContent="নিশ্চিত?";return}try{if(col)await col.doc(t.id).delete();else{T=T.filter(q=>q.id!=t.id);keep();draw()}}catch(_){$("msg").textContent="মোছা গেল না, আবার চেষ্টা করুন।"}};
+r.append(l,x);return r}));if(!L.length)$("ls").append(el("small","এই মাসে কোনো এন্ট্রি নেই।"))}
+function keep(){try{localStorage.setItem(KEY,JSON.stringify(T))}catch(_){$("msg").textContent="এই ব্রাউজারে সেভ হচ্ছে না।"}}
+function form(){const y=$("ty").value;$("tl").hidden=$("fl").hidden=y!="tr";if(y=="ex")$("fl").hidden=false;$("pl").hidden=!(y=="ln"||y=="rp");$("al").textContent=y=="tr"?"কোথা থেকে":y=="ln"?"কোথা থেকে দিলাম":y=="rp"?"কোথায় পেলাম":"কোন একাউন্ট"}
+$("ty").onchange=form;form();$("mo").onchange=draw;
+$("add").onclick=async()=>{const y=$("ty").value,am=Math.round($("am").value*100),fe=(y=="tr"||y=="ex")?Math.round($("fe").value*100):0,M=$("msg");
+M.textContent="";if(!(am>0)||fe<0||!$("dt").value){M.textContent="তারিখ আর সঠিক টাকা লিখুন।";return}
+if((y=="ln"||y=="rp")&&!$("pn").value.trim()){M.textContent="কার নাম লিখুন।";return}
+if(y=="tr"&&$("ac").value==$("to").value){M.textContent="দুইটা আলাদা একাউন্ট দিন।";return}
+const t={ty:y,dt:$("dt").value,ac:$("ac").value,to:y=="tr"?$("to").value:"",am,fe,pn:(y=="ln"||y=="rp")?$("pn").value.trim():"",nt:$("nt").value.trim(),at:Date.now()},id="t"+t.at+Math.random().toString(36).slice(2,6);
+$("add").disabled=true;try{if(col)await col.doc(id).set(t);else{T.push({...t,id});keep()}$("am").value=$("fe").value=$("nt").value=$("pn").value="";$("mo").value=t.dt.slice(0,7);draw()}catch(_){M.textContent="সেভ হয়নি, আবার চেষ্টা করুন।"}$("add").disabled=false};
+function local(){col=null;try{T=JSON.parse(localStorage.getItem(KEY))||[]}catch(_){T=[]}$("st").textContent="শুধু এই ডিভাইসের ব্রাউজারে সেভ হচ্ছে।";$("add").disabled=false;draw()}
+local();
+$("bk").onclick=()=>{const l=document.createElement("a");l.href=URL.createObjectURL(new Blob([JSON.stringify(T)],{type:"application/json"}));l.download="amar-hisab-backup-"+today+".json";l.click()};
+$("rs").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());
+if(!Array.isArray(x)||!x.every(t=>t&&["in","ex","tr","ln","rp","op"].includes(t.ty)&&A.includes(t.ac)&&Number.isFinite(t.am)&&typeof t.dt=="string"&&(t.ty!="tr"||A.includes(t.to))))throw 0;
+if(confirm("এখনকার সব হিসাব মুছে ব্যাকআপের হিসাব বসবে। ঠিক আছে?")){T=x;keep();draw()}}catch(_){alert("ব্যাকআপ ফাইলটি ঠিক নেই।")}e.target.value=""};
+navigator.storage&&navigator.storage.persist&&navigator.storage.persist();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+draw();
+</script></body></html>
