@@ -15,9 +15,12 @@ input,select,button{font:inherit;width:100%;padding:10px;border-radius:8px;borde
 label{font-size:13px;color:var(--mu)}button{cursor:pointer}button.p{background:var(--ac);color:var(--on);border:0;font-weight:700}button:disabled{opacity:.5}
 .r{display:flex;justify-content:space-between;gap:8px;align-items:center;border-top:1px solid var(--ln);padding:8px 0}.r button{width:auto;padding:4px 10px;font-size:13px}
 .neg{color:var(--red)}
+#dl{max-height:360px;overflow-y:auto}details{border-top:1px solid var(--ln);padding:8px 0}summary{cursor:pointer}summary b{float:right}details small{display:block;margin-top:4px}
 </style></head><body><main>
 <h1>আমার হিসাব</h1><small id="st">লোড হচ্ছে…</small>
 <div class="c"><small>মোট টাকা</small><div class="big" id="tot">৳০</div><div class="g" id="wal"></div></div>
+<div class="c"><h2>তারিখ অনুযায়ী মোট টাকা</h2><label>যেকোনো তারিখ বেছে নিন<input type="date" id="qd"></label>
+<div class="big" id="qt"></div><small id="qw"></small><div id="dl"></div></div>
 <div class="c"><h2>ধার পাবো</h2><div class="big" id="lt">৳০</div><div id="ll"></div></div>
 <div class="c"><h2>নতুন এন্ট্রি</h2><div class="g">
 <label>ধরন<select id="ty"><option value="ex">ব্যয় (খরচ)</option><option value="in">আয় (ইনকাম)</option><option value="tr">ট্রান্সফার / ক্যাশ আউট</option><option value="ln">ধার দিলাম</option><option value="rp">ধার ফেরত পেলাম</option><option value="op">শুরুর ব্যালেন্স</option></select></label>
@@ -40,9 +43,12 @@ $("dt").value=today;$("mo").value=today.slice(0,7);
 const N={Cash:"নগদ টাকা (হাতে)",bKash:"বিকাশ",Nagad:"নগদ",Rocket:"রকেট",DBBL:"ডিবিবিএল","BRAC Bank":"ব্র্যাক ব্যাংক"};for(const a of A){$("ac").add(new Option(N[a],a));$("to").add(new Option(N[a],a))}$("to").value="Cash";
 const tk=p=>(p<0?"−":"")+"৳"+(Math.abs(p)/100).toLocaleString("bn-BD",{maximumFractionDigits:2});
 const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e};
-function bal(){const b=Object.fromEntries(A.map(a=>[a,0]));for(const t of T){
+function bal(upto){const b=Object.fromEntries(A.map(a=>[a,0]));for(const t of T){if(upto&&t.dt>upto)continue;
 if(t.ty=="in"||t.ty=="op"||t.ty=="rp")b[t.ac]+=t.am;else if(t.ty=="ln")b[t.ac]-=t.am;else{b[t.ac]-=t.am+(t.fe||0);if(t.ty=="tr")b[t.to]+=t.am}}return b}
-function draw(){const b=bal();let s=0;$("wal").replaceChildren(...A.map(a=>{s+=b[a];const w=el("div","","w");w.append(el("small",N[a]),el("b",tk(b[a]),"n"+(b[a]<0?" neg":"")));return w}));
+const bd=x=>x.split("-").reverse().join("-").replace(/\d/g,c=>"০১২৩৪৫৬৭৮৯"[c]),sum=b=>A.reduce((s,a)=>s+b[a],0),parts=b=>A.filter(a=>b[a]).map(a=>N[a]+": "+tk(b[a])).join(", ")||"কোনো টাকা নেই";
+function days(){const q=$("qd").value;if(q){const b=bal(q);$("qt").textContent=tk(sum(b));$("qw").textContent=bd(q)+" দিন শেষে। "+parts(b)}else{$("qt").textContent="";$("qw").textContent=""}
+const D=[...new Set(T.map(t=>t.dt))].sort().reverse();$("dl").replaceChildren(...D.map(x=>{const b=bal(x),r=el("details",""),h=el("summary",bd(x));h.append(el("b",tk(sum(b)),sum(b)<0?"neg":""));r.append(h,el("small",parts(b)));return r}));if(!D.length)$("dl").append(el("small","এখনো কোনো এন্ট্রি নেই।"))}
+function draw(){days();const b=bal();let s=0;$("wal").replaceChildren(...A.map(a=>{s+=b[a];const w=el("div","","w");w.append(el("small",N[a]),el("b",tk(b[a]),"n"+(b[a]<0?" neg":"")));return w}));
 $("tot").textContent=tk(s);const P={};for(const t of T){if(t.ty=="ln")P[t.pn]=(P[t.pn]||0)+t.am;if(t.ty=="rp")P[t.pn]=(P[t.pn]||0)-t.am}let lt=0;const LR=[];for(const k in P){lt+=P[k];if(P[k]!=0){const r=el("div","","r");r.append(el("div",k||"নাম নেই"),el("b",tk(P[k]),P[k]<0?"neg":""));LR.push(r)}}$("lt").textContent=tk(lt);$("ll").replaceChildren(...LR);if(!LR.length)$("ll").append(el("small","কারো কাছে পাওনা নেই।"));const m=$("mo").value,L=T.filter(t=>t.dt.startsWith(m)).sort((x,y)=>y.dt.localeCompare(x.dt)||y.at-x.at);let i=0,e=0;
 for(const t of L){if(t.ty=="in")i+=t.am;if(t.ty=="ex")e+=t.am;e+=t.fe||0}$("mi").textContent=tk(i);$("me").textContent=tk(e);
 $("ls").replaceChildren(...L.map(t=>{const r=el("div","","r"),l=el("div",""),x=el("button","মুছুন");
@@ -52,7 +58,7 @@ x.onclick=async()=>{if(x.textContent!="নিশ্চিত?"){x.textContent="�
 r.append(l,x);return r}));if(!L.length)$("ls").append(el("small","এই মাসে কোনো এন্ট্রি নেই।"))}
 function keep(){try{localStorage.setItem(KEY,JSON.stringify(T))}catch(_){$("msg").textContent="এই ব্রাউজারে সেভ হচ্ছে না।"}}
 function form(){const y=$("ty").value;$("tl").hidden=$("fl").hidden=y!="tr";if(y=="ex")$("fl").hidden=false;$("pl").hidden=!(y=="ln"||y=="rp");$("al").textContent=y=="tr"?"কোথা থেকে":y=="ln"?"কোথা থেকে দিলাম":y=="rp"?"কোথায় পেলাম":"কোন একাউন্ট"}
-$("ty").onchange=form;form();$("mo").onchange=draw;
+$("ty").onchange=form;form();$("mo").onchange=draw;$("qd").value=today;$("qd").onchange=days;
 $("add").onclick=async()=>{const y=$("ty").value,am=Math.round($("am").value*100),fe=(y=="tr"||y=="ex")?Math.round($("fe").value*100):0,M=$("msg");
 M.textContent="";if(!(am>0)||fe<0||!$("dt").value){M.textContent="তারিখ আর সঠিক টাকা লিখুন।";return}
 if((y=="ln"||y=="rp")&&!$("pn").value.trim()){M.textContent="কার নাম লিখুন।";return}
